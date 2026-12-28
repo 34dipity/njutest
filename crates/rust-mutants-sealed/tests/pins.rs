@@ -24,6 +24,26 @@ fn locked(package: &str) -> Vec<String> {
         .collect()
 }
 
+/// The Wasmtime versions named in the guide.
+fn described(text: &str) -> Vec<String> {
+    text.split("Wasmtime ")
+        .skip(1)
+        .filter_map(|rest| {
+            let version = rest
+                .split(|c: char| !c.is_ascii_digit() && c != '.')
+                .next()?
+                .trim_end_matches('.');
+            (!version.is_empty()).then(|| version.to_owned())
+        })
+        .collect()
+}
+
+#[test]
+fn sentence_punctuation_is_not_part_of_a_wasmtime_version() {
+    let guide = "Wasmtime caches modules. Use Wasmtime 48.0.12. See Wasmtime 48.0.13's changes.";
+    assert_eq!(described(guide), ["48.0.12", "48.0.13"]);
+}
+
 #[test]
 fn the_wasmtime_every_digest_names_is_the_one_the_build_is_locked_to() {
     assert_eq!(
@@ -31,5 +51,16 @@ fn the_wasmtime_every_digest_names_is_the_one_the_build_is_locked_to() {
         [WASMTIME_VERSION],
         "the configuration digest names wasmtime {WASMTIME_VERSION}; a lock file holding another \
          would give transcripts of one engine the name of another"
+    );
+}
+
+#[test]
+fn the_wasmtime_the_guide_names_is_the_one_every_digest_names() {
+    let path = njutest_devkit::paths::workspace_root().join("docs/engine/sealed.md");
+    let text = std::fs::read_to_string(&path).expect("docs/engine/sealed.md is readable");
+    assert_eq!(
+        described(&text),
+        [WASMTIME_VERSION],
+        "docs/engine/sealed.md names another wasmtime than every digest"
     );
 }
